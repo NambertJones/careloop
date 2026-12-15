@@ -43,9 +43,9 @@ import kotlinx.coroutines.withContext
                     runs.firstOrNull()?.detail?.takeIf { it.isNotEmpty() }?.let { Text("Last run: $it", style = type.bodyMedium, color = muted) }
                 }
             }
-            item { Text("Speech and strip reading are timed as you use them. The test below drafts the same made-up prescription five times.", style = type.bodyMedium, color = muted) }
+            item { Text("Speech and strip reading are also timed as you use them. The test drafts a made-up prescription five times.", style = type.bodyMedium, color = muted) }
         }
-        MainButton("Run the draft test", model::testSpeed, Modifier.fillMaxWidth().padding(16.dp), busy = model.busy)
+        MainButton("Run the speed test", model::testSpeed, Modifier.fillMaxWidth().padding(16.dp), busy = model.busy)
     }
 }
 

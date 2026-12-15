@@ -5,7 +5,10 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import com.careloop.core.Lang
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -16,6 +19,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -123,30 +130,35 @@ object Transcriber {
     }
 }
 
-/** Reads text aloud with the phone's own voices. */
+/** Reads text aloud with the phone's own voices, preferring one that works without internet. */
 class Speaker(context: Context) {
-    private var ready = false
-    private var pending: (() -> Unit)? = null
-    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
-        ready = status == TextToSpeech.SUCCESS
-        if (ready) pending?.invoke()
-        pending = null
-    }
+    // Asking the voice engine anything can take seconds, so it never happens on the screen's thread.
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val started = CountDownLatch(1)
+    private val turn = AtomicInteger()
+    private val voices = mutableMapOf<Lang, Voice?>()
+    @Volatile private var ready = false
+    private val tts = TextToSpeech(context.applicationContext) { ready = it == TextToSpeech.SUCCESS; started.countDown() }
 
     /** Calls [onMissing] if this phone has no voice for [lang]. */
     fun say(lines: List<String>, lang: Lang, onMissing: () -> Unit) {
-        val speak = {
-            if (tts.setLanguage(Locale.forLanguageTag(lang.tag)) < TextToSpeech.LANG_AVAILABLE) onMissing()
-            else {
-                tts.voices?.filter { it.locale.language == tts.voice?.locale?.language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-                    ?.firstOrNull()?.let { v -> if (tts.voice?.isNetworkConnectionRequired == true) tts.voice = v }
-                tts.setSpeechRate(0.85f)
-                lines.forEachIndexed { i, line -> tts.speak(line, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "l$i") }
-            }
+        val mine = turn.incrementAndGet()
+        worker.execute {
+            started.await(10, TimeUnit.SECONDS)
+            if (!ready || tts.setLanguage(Locale.forLanguageTag(lang.tag)) < TextToSpeech.LANG_AVAILABLE) { main.post(onMissing); return@execute }
+            voices.getOrPut(lang) { offlineVoice(lang) }?.let { tts.voice = it }
+            tts.setSpeechRate(0.85f)
+            if (mine == turn.get()) lines.forEachIndexed { i, line -> tts.speak(line, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "l$i") }
         }
-        if (ready) speak() else pending = speak
     }
 
-    fun stop() { pending = null; tts.stop() }
-    fun shutdown() = tts.shutdown()
+    /** Null when the engine's own choice already works offline, or when nothing better is installed. */
+    private fun offlineVoice(lang: Lang): Voice? {
+        if (tts.voice?.isNetworkConnectionRequired != true) return null
+        return tts.voices?.firstOrNull { it.locale.language == lang.tag.take(2) && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+    }
+
+    fun stop() { turn.incrementAndGet(); worker.execute { tts.stop() } }
+    fun shutdown() { worker.execute { tts.shutdown() }; worker.shutdown() }
 }

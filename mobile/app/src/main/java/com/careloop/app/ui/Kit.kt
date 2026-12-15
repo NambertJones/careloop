@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,8 +60,10 @@ val type @Composable get() = MaterialTheme.typography
 data class Step(val label: String, val unlocked: Boolean, val icon: ImageVector? = null)
 
 /** iQForge's pill steps. A locked step shows a lock until the one before it is done. */
-@Composable fun Pills(steps: List<Step>, selected: Int, onSelect: (Int) -> Unit) =
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+@Composable fun Pills(steps: List<Step>, selected: Int, onSelect: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(selected) { scroll.animateScrollTo(if (steps.size > 1) scroll.maxValue * selected / (steps.size - 1) else 0) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         steps.forEachIndexed { i, s ->
             val on = i == selected
             Surface(
@@ -77,6 +80,7 @@ data class Step(val label: String, val unlocked: Boolean, val icon: ImageVector?
             }
         }
     }
+}
 
 @Composable fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable () -> Unit = { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }

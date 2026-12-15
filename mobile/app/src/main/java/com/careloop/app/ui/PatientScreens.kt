@@ -30,6 +30,7 @@ import com.careloop.app.*
 import com.careloop.core.*
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.LocalTime
 
 @Composable fun OpenLinkScreen(model: AppModel) {
     var link by remember { mutableStateOf("") }
@@ -100,7 +101,9 @@ import java.time.LocalDate
                     if (status != null) StatusLine(if (status == "taken") w.takenDone else w.missed, status == "taken")
                 }
                 val open = due.filter { plan.doses[doseKey(it.id, today, s)] == null }
-                if (open.isNotEmpty()) MainButton(w.taken, { open.forEach { Reminders.record(context, plan.id, it.id, today, s, "taken") } }, Modifier.fillMaxWidth(), Icons.Default.Check)
+                // A dose can be marked from two hours before its time, so tonight's isn't ticked off at noon by mistake.
+                if (open.isNotEmpty() && LocalTime.now().hour < s.hour - 2) Text("%d:00".format(if (s.hour > 12) s.hour - 12 else s.hour) + if (s.hour < 12) " AM" else " PM", style = type.titleMedium, color = muted)
+                else if (open.isNotEmpty()) MainButton(w.taken, { open.forEach { Reminders.record(context, plan.id, it.id, today, s, "taken") } }, Modifier.fillMaxWidth(), Icons.Default.Check)
                 else if (due.any { plan.doses[doseKey(it.id, today, s)] == "missed" }) Text(w.missedHelp, style = type.bodyLarge)
             }
         }
@@ -119,7 +122,7 @@ import java.time.LocalDate
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Slot.entries.filter { it in m.doses }.forEach { s ->
-                        Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
                             Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(s.icon, null, Modifier.size(40.dp), tint = s.tint)
                                 Text(Plan.slot(s, l), style = type.titleMedium)
@@ -170,13 +173,15 @@ import java.time.LocalDate
     val l = plan.rx.lang
     var seen by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<StripCheck.Result?>(null) }
+    var reading by remember { mutableStateOf(false) }
     val check = { text: String ->
+        reading = false
         val r = StripCheck.check(plan.rx, text, plan.scanned)
         result = r
         if (r.verdict == StripCheck.Verdict.MATCH) model.store.updatePlan(plan.id) { it.copy(scanned = it.scanned + (r.medicine!!.id to r.seen)) }
         model.read(listOf(StripCheck.message(r, l)), l)
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { readPhoto(context, it, check) } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { reading = true; readPhoto(context, it, check) } }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val r = result
         if (r == null) {
@@ -196,7 +201,7 @@ import java.time.LocalDate
     }
     if (result == null) Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledTonalIconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.size(56.dp)) { Icon(Icons.Default.PhotoLibrary, "Choose a photo") }
-        MainButton(w.check, { check(seen) }, Modifier.weight(1f), Icons.Default.Search)
+        MainButton(w.check, { check(seen) }, Modifier.weight(1f), Icons.Default.Search, busy = reading)
     }
 }
 

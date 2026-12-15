@@ -45,7 +45,7 @@ enum class Look { STRIP, QR }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
     if (!allowed) {
-        QuietButton("Allow the camera", { ask.launch(Manifest.permission.CAMERA) }, modifier)
+        QuietButton("Allow the camera", { ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth())
         return
     }
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
