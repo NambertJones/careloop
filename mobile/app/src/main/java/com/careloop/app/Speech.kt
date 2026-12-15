@@ -68,7 +68,10 @@ object Transcriber {
 
     suspend fun transcribe(context: Context, audio: FloatArray, lang: Lang): String = withContext(Dispatchers.Default) {
         lock.withLock {
+            val start = System.nanoTime()
+            val cold = loaded?.first != pack(lang)
             val recognizer = load(context, pack(lang))
+            val ready = System.nanoTime()
             pieces(audio).mapNotNull { (from, to) ->
                 val piece = audio.copyOfRange(from, to)
                 // Whisper invents words when given silence.
@@ -81,7 +84,11 @@ object Transcriber {
                 } finally {
                     stream.release()
                 }
-            }.joinToString(" ")
+            }.joinToString(" ").also {
+                val seconds = audio.size / RATE.toDouble()
+                Perf.add(Perf.Stage.SPEECH, start, "%.1f s of speech, %.2f s of work per second spoken".format(seconds, (System.nanoTime() - ready) / 1e9 / seconds) +
+                    if (cold) ", %.1f s to load the model".format((ready - start) / 1e9) else "")
+            }
         }
     }
 

@@ -24,6 +24,7 @@ sealed interface Screen {
     data object OpenLink : Screen
     data class PlanScreen(val plan: String) : Screen
     data object Settings : Screen
+    data object Speed : Screen
 }
 
 enum class Mic { IDLE, RECORDING, TRANSCRIBING }
@@ -62,7 +63,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         patient = ""; notes = ""; consented = false; draft = null; filledByAi = emptySet(); unsupported = emptyList()
         patientLang = store.data.value.lang; speechLang = patientLang
         go(Screen.Consult)
+        // Loading the models takes seconds, so do it while the doctor is still talking.
+        viewModelScope.launch { Drafter.warm(getApplication()) }
     }
+
+    fun testSpeed() = work { repeat(5) { Drafter.draft(getApplication(), SAMPLE, Lang.TA) } }
 
     /** Records until tapped again, then hands back text. The audio is dropped as soon as this returns. */
     fun listen(lang: Lang, maxSeconds: Int, onText: (String) -> Unit) {
@@ -187,6 +192,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { message = e.message ?: "Something went wrong" } finally { busy = false }
         }
+    }
+
+    private companion object {
+        const val SAMPLE = "Viral fever. Dolo 650 one tablet morning and night after food for 5 days. " +
+            "Cetirizine 10 mg at bedtime for 3 days. Drink plenty of water. If breathing is difficult go to hospital. Review after 5 days."
     }
 
     override fun onCleared() { recorder.stop(); speaker.shutdown() }

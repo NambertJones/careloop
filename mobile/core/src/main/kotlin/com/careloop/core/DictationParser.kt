@@ -26,6 +26,9 @@ object DictationParser {
     private val strength = Regex("(?<![\\d.])(\\d{1,4}(?:\\.\\d+)?)\\s*(mg|mcg|gm|g|iu|மி\\.?கி|எம்ஜி|மில்லிகிராம்|मि\\.?ग्रा|एमजी|मिलीग्राम)(?![a-z])", I)
     private val bareNumber = Regex("^[\\s-]*(\\d{1,4}(?:\\.\\d+)?)(?![\\d.]|\\s*[-–]\\s*\\d|\\s*(?:ml|days?|times|tab|cap|week|month))", I)
     private val diagnosis = Regex("(?:diagnosis(?: is)?|diagnosed with|suffering from|case of|patient has)[:\\s]+([^.,;\\n।]{3,60})", I)
+    private val condition = Regex(
+        "fever|infection|(?<![a-z])(?:cough|cold|flu|pain|ache|asthma|allergy|migraine|diabetes|anaemia|anemia|ulcer)(?![a-z])|hypertension|pressure|diarrh|" +
+            "[a-z]{3,}(?:itis|aemia|emia)(?![a-z])|kaa?ychal|kaa?ichal|bukhar|காய்ச்சல்|சளி|இருமல்|வலி|சர்க்கரை|रक्तचाप|बुखार|खांसी|खाँसी|ज़ुकाम|जुकाम|दर्द|मधुमेह", I)
     private val forms = listOf(
         Form.SYRUP to "syrup|(?<![a-z])syp(?![a-z])|சிரப்|सिरप",
         Form.CAPSULE to "capsule|(?<![a-z])cap(?![a-z])|கேப்ஸ்யூல்|कैप्सूल",
@@ -43,6 +46,7 @@ object DictationParser {
         val donts = mutableListOf<Advice>()
         val flags = mutableListOf<Advice>()
         var review: Int? = null
+        var named = diagnosis.find(text)?.groupValues?.get(1)?.trim().orEmpty()
 
         for (sentence in text.split(sentenceEnd).map { it.trim() }.filter { it.isNotEmpty() }) {
             val found = drugSpans(sentence)
@@ -61,11 +65,13 @@ object DictationParser {
                 redFlags.isNotEmpty() -> redFlags.forEach { flags += Advice(it.code) }
                 followUp.containsMatchIn(sentence) -> review = Phrases.days(sentence) ?: review
                 isAdvice(sentence) -> adviceFrom(sentence.split(clauseEnd), dos, donts)
+                // "Viral fever." said on its own before any medicine is the diagnosis.
+                meds.isEmpty() && named.isEmpty() && sentence.split(Regex("\\s+")).size <= 6 && condition.containsMatchIn(sentence) -> named = sentence
                 meds.isNotEmpty() && Phrases.saysAnything(sentence) -> meds[meds.lastIndex] = meds.last().fillFrom(sentence)
             }
         }
         return Prescription(
-            lang = lang, diagnosis = diagnosis.find(text)?.groupValues?.get(1)?.trim().orEmpty(), medicines = meds,
+            lang = lang, diagnosis = named, medicines = meds,
             dos = dos.distinct(), donts = donts.distinct(), redFlags = flags.distinct(), followUpDays = review,
         )
     }

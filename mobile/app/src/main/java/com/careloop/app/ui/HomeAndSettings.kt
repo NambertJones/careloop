@@ -93,6 +93,7 @@ private fun count(n: Int) = "$n medicine${if (n == 1) "" else "s"}"
                     if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
                 }
             }
+            item { QuietButton("Speed on this phone", { model.go(Screen.Speed) }, Modifier.fillMaxWidth(), Icons.Default.Speed) }
             item { Section("Sharing") }
             item {
                 Panel {

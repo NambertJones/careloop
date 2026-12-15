@@ -125,4 +125,12 @@ class CoreTest {
         assertEquals(listOf("Amoxicillin"), merged.rejected)
         assertNull(Grounding.parse("sorry, no"))
     }
+
+    @Test fun `a condition named on its own is the diagnosis`() {
+        assertEquals("Viral fever", DictationParser.parse("Viral fever. Dolo 650 one tablet morning and night after food 5 days.").diagnosis)
+        assertEquals("வைரல் காய்ச்சல்", DictationParser.parse("வைரல் காய்ச்சல். Dolo 650 காலை இரவு.").diagnosis)
+        // Symptoms the patient is told to watch for, and small talk, are not.
+        assertEquals("", DictationParser.parse("Good afternoon. Dolo 650 one tablet at night. Fever may last two days.").diagnosis)
+        assertEquals("", DictationParser.parse("If fever comes back go to hospital.").diagnosis)
+    }
 }

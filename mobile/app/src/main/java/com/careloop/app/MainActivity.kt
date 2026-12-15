@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 is Screen.Share -> data.cases.firstOrNull { it.id == screen.case }?.let { ShareScreen(model, it) }
                 Screen.OpenLink -> OpenLinkScreen(model)
                 is Screen.PlanScreen -> data.plans.firstOrNull { it.id == screen.plan }?.let { key(it.id) { PatientScreen(model, it) } }
+                Screen.Speed -> PerfScreen(model)
                 Screen.Settings -> SettingsScreen(model, data)
             }
         }

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.careloop.app.Perf
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -63,8 +64,9 @@ enum class Look { STRIP, QR }
             analysis.setAnalyzer(thread) { frame ->
                 val image = frame.image
                 if (image == null) { frame.close(); return@setAnalyzer }
+                val start = System.nanoTime()
                 val input = InputImage.fromMediaImage(image, frame.imageInfo.rotationDegrees)
-                if (look == Look.STRIP) text.process(input).addOnSuccessListener { if (open) current(it.text) }.addOnCompleteListener { frame.close() }
+                if (look == Look.STRIP) text.process(input).addOnSuccessListener { Perf.add(Perf.Stage.CAMERA, start); if (open) current(it.text) }.addOnCompleteListener { frame.close() }
                 else codes.process(input).addOnSuccessListener { found -> if (open) found.firstNotNullOfOrNull { it.rawValue }?.let { current(it) } }.addOnCompleteListener { frame.close() }
             }
             runCatching {
@@ -85,7 +87,8 @@ enum class Look { STRIP, QR }
 /** Reads a strip from a photo the user picked. */
 fun readPhoto(context: Context, uri: Uri, onRead: (String) -> Unit) {
     val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    val start = System.nanoTime()
     runCatching { InputImage.fromFilePath(context, uri) }.onFailure { onRead("") }.onSuccess { image ->
-        client.process(image).addOnSuccessListener { onRead(it.text) }.addOnFailureListener { onRead("") }.addOnCompleteListener { client.close() }
+        client.process(image).addOnSuccessListener { Perf.add(Perf.Stage.CAMERA, start); onRead(it.text) }.addOnFailureListener { onRead("") }.addOnCompleteListener { client.close() }
     }
 }
