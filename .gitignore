@@ -14,3 +14,10 @@ __pycache__/
 *.gguf
 *.litertlm
 *.onnx
+
+# Everything downloaded for this project stays in these folders and never reaches GitHub
+.downloads/
+.local-sdk/
+.gradle-home/
+.kotlin/
+mobile/app/libs/*.aar
