@@ -90,6 +90,11 @@ object Phrases {
         when { m.groupValues[3].isNotEmpty() -> n * 7; m.groupValues[4].isNotEmpty() -> n * 30; else -> n }
     }
 
+    fun mentions(text: String, slot: Slot) = slotRx.getValue(slot).containsMatchIn(text)
+
+    fun saysAmount(text: String, amount: String) = amount.isNotBlank() &&
+        (volume.find(text)?.let { it.groupValues[1] + " ml" == amount } == true || amountRx.findAll(text).any { toNumber(it.groupValues[1]) == amount })
+
     fun asNeeded(text: String) = needed.containsMatchIn(text)
 
     fun saysAnything(text: String) =

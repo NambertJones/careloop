@@ -10,7 +10,7 @@ get() { # url, destination, checksum tool, expected checksum
   mkdir -p "$(dirname "$2")"
   if [ -f "$2" ] && { [ -z "${4:-}" ] || echo "$4  $2" | "$3" -c --status; }; then echo "have $2"; return; fi
   echo "get  $2"
-  curl -fL --retry 5 --retry-delay 3 -C - -sS -o "$2.part" "$1"
+  curl -fL --retry 30 --retry-all-errors --retry-delay 5 -C - -sS -o "$2.part" "$1"
   if [ -n "${4:-}" ] && ! echo "$4  $2.part" | "$3" -c --status; then
     echo "CHECKSUM MISMATCH $2"; fail=1; return
   fi

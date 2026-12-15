@@ -1,0 +1,58 @@
+package com.careloop.app
+
+import android.content.Context
+import android.util.Log
+import com.careloop.core.DictationParser
+import com.careloop.core.Grounding
+import com.careloop.core.Lang
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Turns the doctor's words into a draft: rules first, then the on-device model for what the rules missed. */
+object Drafter {
+    private val lock = Mutex()
+    private var engine: Engine? = null
+
+    data class Draft(val merged: Grounding.Merged, val usedModel: Boolean)
+
+    suspend fun draft(context: Context, words: String, lang: Lang): Draft {
+        val rules = DictationParser.parse(words, lang)
+        if (!ModelPack.LLM.ready(context)) return Draft(Grounding.Merged(rules), false)
+        val proposal = try {
+            lock.withLock { withContext(Dispatchers.Default) { Grounding.parse(ask(context, Grounding.PROMPT + words)) } }
+        } catch (e: Exception) {
+            // The rules still give a usable draft, so a model failure must not block the doctor.
+            Log.w("CareLoop", "Language model failed: ${e.javaClass.simpleName}: ${e.message}")
+            null
+        } ?: return Draft(Grounding.Merged(rules), false)
+        return Draft(Grounding.merge(rules, proposal, words), true)
+    }
+
+    private fun ask(context: Context, prompt: String): String {
+        val e = engine ?: start(context).also { engine = it }
+        return e.createConversation(ConversationConfig(samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0))).use { chat ->
+            chat.sendMessage(prompt).contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+        }
+    }
+
+    private fun start(context: Context): Engine {
+        val path = ModelPack.LLM.file(context, ModelPack.LLM.files.single().name).path
+        fun open(backend: Backend): Engine {
+            val e = Engine(EngineConfig(modelPath = path, backend = backend, maxNumTokens = 2048, cacheDir = context.cacheDir.path))
+            try { e.initialize() } catch (t: Throwable) { runCatching { e.close() }; throw t }
+            return e
+        }
+        return try { open(Backend.GPU()) } catch (t: Throwable) {
+            Log.i("CareLoop", "GPU not available, using CPU: ${t.message}")
+            open(Backend.CPU())
+        }
+    }
+}

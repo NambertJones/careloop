@@ -113,4 +113,16 @@ class CoreTest {
         assertEquals(plan, CareJson.decodeFromString(Prescription.serializer(), Crypto.open(sealed, key)))
         assertThrows(Exception::class.java) { Crypto.open(sealed, Crypto.newKey()) }
     }
+
+    @Test fun modelCanOnlyFillGapsFromTheDoctorsWords() {
+        val words = "Dolo 650 morning one tablet 5 days. Give Febrex at night 2 tablets."
+        val rules = parse(words)
+        val merged = Grounding.merge(rules, Grounding.parse("""```json
+            {"medicines":[{"name":"Dolo","strength":"500","morning":"2","night":"1","days":9},
+            {"name":"Febrex","strength":"650 mg","night":"2","days":5},{"name":"Amoxicillin","morning":"1"}]}```""")!!, words)
+        assertEquals(rules.medicines[0], merged.rx.medicines[0])
+        with(merged.rx.medicines[1]) { assertEquals("Febrex", name); assertEquals("", strength); assertEquals(mapOf(Slot.NIGHT to "2"), doses); assertNull(days) }
+        assertEquals(listOf("Amoxicillin"), merged.rejected)
+        assertNull(Grounding.parse("sorry, no"))
+    }
 }
