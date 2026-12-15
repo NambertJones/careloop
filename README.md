@@ -14,7 +14,7 @@
 ![Gemma](https://img.shields.io/badge/Gemma%204%20on%20device-FFC400?style=for-the-badge&logoColor=111111)
 ![FastAPI](https://img.shields.io/badge/FastAPI-111111?style=for-the-badge&logo=fastapi&logoColor=FFC400)
 
-**iQOO Builders Cup 2026** · HealthTech · prototype, not a certified medical device. All names and cases shown are made up.
+**Team LimitLess** · iQOO Builders Cup 2026 · HealthTech · prototype, not a certified medical device. All names and cases shown are made up.
 
 </div>
 
@@ -169,5 +169,5 @@ More: [how it is built](docs/ARCHITECTURE.md), [business case](docs/BUSINESS.md)
 ---
 
 <div align="center">
-<sub>Built for the <b>iQOO Builders Cup 2026</b> · HealthTech</sub>
+<sub>Built by <b>Team LimitLess</b> · iQOO Builders Cup 2026 · HealthTech</sub>
 </div>
