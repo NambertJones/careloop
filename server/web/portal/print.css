@@ -1,0 +1,5 @@
+body { background: #fff; }
+header, #toast, .noprint, .back { display: none !important; }
+main { max-width: none; padding: 0; }
+.sheet { border-radius: 0; padding: 0; }
+@page { size: A4; margin: 16mm; }

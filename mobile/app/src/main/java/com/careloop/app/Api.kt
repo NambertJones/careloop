@@ -80,7 +80,7 @@ object Api {
     private suspend fun <B, R> call(server: String, path: String, token: String?, body: B?, into: KSerializer<B>?, out: KSerializer<R>): R =
         request(server, path, "POST", token, if (body != null && into != null) CareJson.encodeToString(into, body) else "", out)
 
-    private suspend fun <R> request(server: String, path: String, method: String, token: String?, body: String?, out: KSerializer<R>): R =
+    internal suspend fun <R> request(server: String, path: String, method: String, token: String?, body: String?, out: KSerializer<R>): R =
         withContext(Dispatchers.IO) {
             val con = URI(server.trimEnd('/') + path).toURL().openConnection() as HttpURLConnection
             try {

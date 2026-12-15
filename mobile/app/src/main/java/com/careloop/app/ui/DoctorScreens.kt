@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -60,6 +61,11 @@ import kotlinx.coroutines.delay
     }
 
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.careloop.app.R.drawable.orb), null,
+                Modifier.fillMaxWidth().height(300.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
         item { OutlinedTextField(model.patient, { model.patient = it }, Modifier.fillMaxWidth(), label = { Text("Patient's name") }, singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words)) }
         item {
             Text("Patient's language", style = type.bodyMedium, color = muted)

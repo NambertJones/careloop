@@ -2,6 +2,9 @@ package com.careloop.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,39 +25,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.careloop.core.Slot
 
-// The iQForge look: near-black surfaces, iQOO yellow for the one main action, pill steps, 18dp cards.
-val Yellow = Color(0xFFFFC400)
-val Good = Color(0xFF54C878)
-val Bad = Color(0xFFFF8A80)
-private val BadSurface = Color(0xFF4A1517)
-private val BadText = Color(0xFFFFDEDC)
+// The iQOO look: warm white page, black pills, white rounded cards, iQOO blue and orange for the things that matter.
+val Yellow = Color(0xFFFF6A2B) // the accent; the name is kept from the old dark theme
+val Good = Color(0xFF1E9E57)
+val Bad = Color(0xFFD93025)
+private val BadSurface = Color(0xFFFDE8E6)
+private val BadText = Color(0xFF7A1410)
 
-private val colors = darkColorScheme(
-    primary = Yellow, onPrimary = Color(0xFF1A1500),
-    secondaryContainer = Yellow, onSecondaryContainer = Color(0xFF1A1500),
-    background = Color(0xFF121311), onBackground = Color(0xFFF2EFE9),
-    surface = Color(0xFF1D1E1B), onSurface = Color(0xFFF2EFE9),
-    surfaceVariant = Color(0xFF282925), onSurfaceVariant = Color(0xFFAAA9A3),
-    surfaceContainer = Color(0xFF1D1E1B), surfaceContainerHigh = Color(0xFF282925), surfaceContainerHighest = Color(0xFF282925), surfaceContainerLow = Color(0xFF151614),
-    outline = Color(0xFF5A5B55), outlineVariant = Color(0xFF3B3C37), error = Bad, onError = Color(0xFF2B0001),
+private val colors = lightColorScheme(
+    primary = Ink, onPrimary = Color.White,
+    secondaryContainer = Ink, onSecondaryContainer = Color.White,
+    background = Page, onBackground = Ink,
+    surface = Color.White, onSurface = Ink,
+    surfaceVariant = Color(0xFFEFEADC), onSurfaceVariant = Color(0xFF6B675E),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEFEADC), surfaceContainerHighest = Color(0xFFEFEADC), surfaceContainerLow = Page,
+    outline = Color(0xFFB9B2A1), outlineVariant = Color(0xFFE3DDCF), error = Bad, onError = Color.White,
 )
 
-@Composable fun CareTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = colors, content = content)
+@Composable fun CareTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = colors, shapes = Shapes(extraSmall = RoundedCornerShape(16.dp)), content = content)
 
 val muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 val type @Composable get() = MaterialTheme.typography
 
-/** Title bar like iQForge's project header: back or menu, a title with a quiet second line, one optional action. */
+/** Round back button, centred title with a quiet second line, one optional round action. */
 @Composable fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null, onMenu: (() -> Unit)? = null, action: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-        else if (onMenu != null) IconButton(onMenu) { Icon(Icons.Default.Menu, "Menu") }
-        else Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(title, style = type.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = type.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val round = Modifier.size(44.dp).clip(CircleShape).background(Color.White).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape)
+        val lead = onBack ?: onMenu
+        if (lead != null) Box(round.clickable(onClick = lead), contentAlignment = Alignment.Center) { Icon(if (onBack != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Menu, if (onBack != null) "Back" else "Menu", Modifier.size(22.dp)) }
+        else Spacer(Modifier.width(44.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = type.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        action()
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { action() }
     }
 
 data class Step(val label: String, val unlocked: Boolean, val icon: ImageVector? = null)
@@ -68,8 +72,8 @@ data class Step(val label: String, val unlocked: Boolean, val icon: ImageVector?
             val on = i == selected
             Surface(
                 onClick = { onSelect(i) }, enabled = s.unlocked, shape = CircleShape,
-                color = if (on) Yellow else Color.Transparent,
-                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else if (s.unlocked) MaterialTheme.colorScheme.onBackground else muted.copy(alpha = .6f),
+                color = if (on) MaterialTheme.colorScheme.primary else Color.White,
+                contentColor = if (on) Color.White else if (s.unlocked) MaterialTheme.colorScheme.onBackground else muted.copy(alpha = .6f),
                 border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,12 +88,13 @@ data class Step(val label: String, val unlocked: Boolean, val icon: ImageVector?
 
 @Composable fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable () -> Unit = { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
-    if (onClick != null) Surface(onClick, modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, content = body)
-    else Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, content = body)
+    val edge = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    if (onClick != null) Surface(onClick, modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = edge, content = body)
+    else Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = edge, content = body)
 }
 
 @Composable fun DangerPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = BadSurface, contentColor = BadText) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = BadSurface, contentColor = BadText) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 
@@ -135,3 +140,15 @@ val Slot.tint get() = when (this) {
     Slot.EVENING -> Color(0xFFE79AC0)
     Slot.NIGHT -> Color(0xFF9DB2FF)
 }
+
+/** The black pill at the bottom: Home, Groups, the role's main action, Settings. */
+@Composable fun BottomNav(items: List<Triple<ImageVector, String, Boolean>>, onPick: (Int) -> Unit) =
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth().clip(CircleShape).background(Ink).padding(6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            items.forEachIndexed { i, (icon, label, on) ->
+                Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) Color.White else Color.Transparent).clickable { onPick(i) }, contentAlignment = Alignment.Center) {
+                    Icon(icon, label, Modifier.size(24.dp), tint = if (on) Ink else Color.White.copy(alpha = .8f))
+                }
+            }
+        }
+    }
