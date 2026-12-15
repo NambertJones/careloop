@@ -131,6 +131,15 @@ import kotlinx.coroutines.delay
         OutlinedTextField(m.strength, { onChange(m.copy(strength = it)) }, Modifier.weight(1f), label = { Text("Strength") }, singleLine = true)
         IconButton(onRemove) { Icon(Icons.Default.Delete, "Remove ${m.name.ifBlank { "medicine" }}", tint = muted) }
     }
+    if (m.name.isBlank() && m.heard.isNotBlank()) {
+        Text("Heard \u201c${m.heard}\u201d. Did you say one of these?", color = Yellow, style = type.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            remember(m.heard, m.strength) { Drugs.suggest(m.heard, m.strength) }.forEach { d ->
+                AssistChip({ onChange(m.copy(name = d.name, strength = Drugs.strengthFor(d, m.heard, m.strength), form = d.form)) }, { Text(d.name) })
+            }
+        }
+        Text("If not, type the name above.", color = muted, style = type.bodyMedium)
+    }
     if (ai) Text("The AI filled in part of this. Please check it", color = Yellow, style = type.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Slot.entries.forEach { s ->
@@ -175,7 +184,7 @@ import kotlinx.coroutines.delay
     LaunchedEffect(case.id, shared) { while (shared) { model.refreshCase(case.id); delay(5000) } }
     var showLog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(case.rx.patient.ifBlank { "Prescription" }, "Approved " + DateUtils.getRelativeTimeSpanString(case.rx.approvedAt), onBack = model::back)
+        TopBar(case.rx.patient.ifBlank { "Prescription" }, "Approved " + ago(case.rx.approvedAt), onBack = model::back)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(case.rx.medicines, key = { it.id }) { m -> MedicineStatus(m, case.events) }
             if (!shared) item {
@@ -189,7 +198,7 @@ import kotlinx.coroutines.delay
                 items(case.links, key = { it.id }) { LinkPanel(model, case, it) }
                 item { TextButton({ showLog = !showLog }) { Text(if (showLog) "Hide access log" else "Show access log") } }
                 if (showLog) items(case.log) { e ->
-                    Text("${e.role.replaceFirstChar(Char::uppercase)}: ${e.action}, ${DateUtils.getRelativeTimeSpanString((e.at * 1000).toLong())}", style = type.bodyMedium, color = muted)
+                    Text("${e.role.replaceFirstChar(Char::uppercase)}: ${e.action}, ${ago((e.at * 1000).toLong())}", style = type.bodyMedium, color = muted)
                 }
             }
         }
@@ -239,6 +248,8 @@ import kotlinx.coroutines.delay
         }
     }
 }
+
+fun ago(at: Long): CharSequence = if (System.currentTimeMillis() - at < 60_000) "just now" else DateUtils.getRelativeTimeSpanString(at)
 
 private fun qrCode(text: String) = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0).let { m ->
     Bitmap.createBitmap(IntArray(m.width * m.height) { i -> if (m[i % m.width, i / m.width]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }, m.width, m.height, Bitmap.Config.ARGB_8888).asImageBitmap()

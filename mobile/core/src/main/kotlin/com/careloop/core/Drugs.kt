@@ -75,6 +75,27 @@ object Drugs {
 
     fun find(name: String): Drug? = byKey[key(name)]
 
+    private val sounds = all.associateWith { Spoken.sound(it.name) }
+    private val number = Regex("\\d+(?:\\.\\d+)?")
+
+    /**
+     * Medicines that sound like [heard], best first, for the doctor to choose from. Never applied automatically.
+     * A spoken strength rules out medicines that don't come in it.
+     */
+    fun suggest(heard: String, strength: String = "", limit: Int = 3): List<Drug> {
+        val said = (number.find(strength) ?: number.find(heard))?.value
+        val words = heard.split(Regex("[^\\p{L}\\p{M}]+")).map(Spoken::sound).filter { it.isNotEmpty() }
+        // Stray words often come before the name, so also try without them.
+        val tries = words.indices.flatMap { i -> (i + 1..words.size).map { words.subList(i, it).joinToString("") } }.filter { it.length >= 3 }
+        return all.filter { said == null || it.strengths.isEmpty() || said in it.strengths }
+            .map { d -> d to (tries.maxOfOrNull { Spoken.alike(it, sounds.getValue(d)) } ?: .0) }
+            .filter { it.second >= .5 }.sortedByDescending { it.second }.take(limit).map { it.first }
+    }
+
+    /** "650 mg" when [heard] or [strength] names a strength [drug] comes in, otherwise what was already there. */
+    fun strengthFor(drug: Drug, heard: String, strength: String) =
+        strength.ifBlank { number.find(heard)?.value?.takeIf { it in drug.strengths }?.let { "$it mg" }.orEmpty() }
+
     data class Mention(val drug: Drug, val start: Int, val end: Int)
 
     // Longest first, so "Zerodol-P" wins over "Zerodol". Latin names need word edges; Indic ones may carry suffixes.

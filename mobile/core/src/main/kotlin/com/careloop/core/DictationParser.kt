@@ -23,7 +23,7 @@ object DictationParser {
         "after", "before", "twice", "thrice", "once", "daily", "morning", "night", "with", "when", "every", "each",
         "three", "four", "five", "evening", "noon", "afternoon", "for", "saapadu", "sapadu", "iravu", "kaalai", "kaalaila",
     )
-    private val strength = Regex("(?<![\\d.])(\\d{1,4}(?:\\.\\d+)?)\\s*(mg|mcg|gm|g|iu|மி\\.?கி|எம்ஜி|மில்லிகிராம்|मि\\.?ग्रा|एमजी|मिलीग्राम)(?![a-z])", I)
+    private val strength = Regex("(?<![\\d.])(\\d{1,4}(?:\\.\\d+)?)\\s*(mg|mcg|milli ?grams?|gm|g|iu|மி\\.?கி|எம்ஜி|மில்லிகிராம்|मि\\.?ग्रा|एमजी|मिलीग्राम)(?![a-z])", I)
     private val bareNumber = Regex("^[\\s-]*(\\d{1,4}(?:\\.\\d+)?)(?![\\d.]|\\s*[-–]\\s*\\d|\\s*(?:ml|days?|times|tab|cap|week|month))", I)
     private val diagnosis = Regex("(?:diagnosis(?: is)?|diagnosed with|suffering from|case of|patient has)[:\\s]+([^.,;\\n।]{3,60})", I)
     private val condition = Regex(
@@ -40,7 +40,7 @@ object DictationParser {
     ).map { it.first to Regex(it.second, I) }
 
     fun parse(input: String, lang: Lang = Lang.TA): Prescription {
-        val text = input.replace(abbreviations, "$1 ")
+        val text = Spoken.clean(input).replace(abbreviations, "$1 ")
         val meds = mutableListOf<Medicine>()
         val dos = mutableListOf<Advice>()
         val donts = mutableListOf<Advice>()
@@ -48,7 +48,7 @@ object DictationParser {
         var review: Int? = null
         var named = diagnosis.find(text)?.groupValues?.get(1)?.trim().orEmpty()
 
-        for (sentence in text.split(sentenceEnd).map { it.trim() }.filter { it.isNotEmpty() }) {
+        for (sentence in text.split(sentenceEnd).flatMap(::splitRunOn).map { it.trim() }.filter { it.isNotEmpty() }) {
             val found = drugSpans(sentence)
             val redFlags = if (danger.containsMatchIn(sentence)) AdviceCatalog.hits(AdviceKind.RED_FLAG, sentence) else emptyList()
             when {
@@ -67,6 +67,13 @@ object DictationParser {
                 isAdvice(sentence) -> adviceFrom(sentence.split(clauseEnd), dos, donts)
                 // "Viral fever." said on its own before any medicine is the diagnosis.
                 meds.isEmpty() && named.isEmpty() && sentence.split(Regex("\\s+")).size <= 6 && condition.containsMatchIn(sentence) -> named = sentence
+                // Dosing for a name that wasn't recognised. It must not be added to the medicine before it.
+                heardName(sentence).isNotEmpty() && saysDose(sentence) -> {
+                    val amount = strength.find(sentence)
+                    val heard = sentence.substring(0, amount?.range?.first ?: sentence.length)
+                    meds += medicine("m${meds.size + 1}", Span("", null, 0, 0), sentence.substring(amount?.range?.first ?: 0), sentence)
+                        .copy(heard = heardName(heard).ifEmpty { heardName(sentence) })
+                }
                 meds.isNotEmpty() && Phrases.saysAnything(sentence) -> meds[meds.lastIndex] = meds.last().fillFrom(sentence)
             }
         }
@@ -74,6 +81,32 @@ object DictationParser {
             lang = lang, diagnosis = named, medicines = meds,
             dos = dos.distinct(), donts = donts.distinct(), redFlags = flags.distinct(), followUpDays = review,
         )
+    }
+
+    private val filler = Regex("(?<![\\p{L}\\p{M}])(?:a|an|and|the|this|that|it|is|to|be|of|in|at|on|for|or|with|then|also|take|taken|taking|give|given|continue|same|only|please|per|every|each|once|" +
+        "daily|times?|day|start|dose|regularly|tab(?:let)?s?|cap(?:sule)?s?|syrup|inj(?:ection)?|mg|ml|milli|grams?|won't|next|second|third|" +
+        "எடுங்க|எடுக்கவும்|சாப்பிடுங்க|சாப்பிடவும்|போடுங்க|கொடுங்க|மாத்திரை|இந்த|அது|लें|लीजिए|लेना|है|और|की|का|के|दवा|गोली)(?![\\p{L}\\p{M}])", I)
+
+    /** Words in a dosing sentence that are not dosing: most likely a medicine name the speech model misspelt. */
+    private fun heardName(s: String): String {
+        val left = filler.replace(Phrases.strip(strength.replace(s, " ")), " ").replace(Regex("[^\\p{L}\\p{M}\\d-]+"), " ").trim()
+        return if (left.count { it.isLetter() } >= 4) left else ""
+    }
+
+    private val loneNumber = Regex("(?<![\\d.])\\d{2,4}(?![\\d.])")
+    private fun saysDose(s: String) = strength.containsMatchIn(s) || Phrases.amount(s).isNotEmpty() || (loneNumber.containsMatchIn(Phrases.strip(s)) && Phrases.timing(s).slots.isNotEmpty())
+
+    /** Speech often has no full stops. A second strength with an unrecognised name before it starts a new medicine. */
+    private fun splitRunOn(s: String): List<String> {
+        val known = Drugs.mentions(s)
+        val cuts = mutableListOf(0)
+        for (m in strength.findAll(s)) {
+            val from = maxOf(cuts.last(), known.lastOrNull { it.end <= m.range.first }?.end ?: 0)
+            val gap = s.substring(from, m.range.first)
+            val cut = from + Phrases.lastEnd(gap)
+            if (cut > from && heardName(s.substring(cut, m.range.first)).isNotEmpty()) cuts += cut
+        }
+        return cuts.mapIndexed { i, c -> s.substring(c, cuts.getOrElse(i + 1) { s.length }) }
     }
 
     private data class Span(val name: String, val drug: Drug?, val start: Int, val end: Int)

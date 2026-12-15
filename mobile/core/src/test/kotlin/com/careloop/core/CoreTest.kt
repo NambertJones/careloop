@@ -133,4 +133,45 @@ class CoreTest {
         assertEquals("", DictationParser.parse("Good afternoon. Dolo 650 one tablet at night. Fever may last two days.").diagnosis)
         assertEquals("", DictationParser.parse("If fever comes back go to hospital.").diagnosis)
     }
+
+    // Real output of the English speech model for "Pantoprazole 40 mg ... Cetirizine 10 mg ...".
+    @Test fun `a misheard name is asked about, never merged or corrected`() {
+        val p = parse("Pantle-Prisisol 40 mg, 1 tablet in the morning before food. For 7 days. Set irresene 10 mg, 1 tablet at night, for 3 days.")
+        assertEquals(listOf("", ""), p.medicines.map { it.name })
+        assertEquals(listOf("40 mg", "10 mg"), p.medicines.map { it.strength })
+        assertEquals(listOf(7, 3), p.medicines.map { it.days })
+        assertEquals(mapOf(Slot.MORNING to "1"), p.medicines[0].doses)
+        assertEquals(mapOf(Slot.NIGHT to "1"), p.medicines[1].doses)
+        assertFalse(p.canApprove)
+        assertEquals("Pantoprazole", Drugs.suggest(p.medicines[0].heard, "40 mg").first().name)
+        assertEquals("Cetirizine", Drugs.suggest(p.medicines[1].heard, "10 mg").first().name)
+        assertFalse(CareJson.encodeToString(Prescription.serializer(), p).contains("irresene"))
+    }
+
+    @Test fun `dosing for a misheard name does not leak into the medicine before it`() {
+        val p = parse("Dolo 650 one tablet morning. Set irresene 10 mg one tablet at night for 3 days.")
+        assertNull(p.medicines[0].days)
+        assertEquals(setOf(Slot.MORNING), p.medicines[0].doses.keys)
+        val run = parse("Dolo 650 one tablet morning for 5 days set irresene 10 mg one tablet at night for 3 days")
+        assertEquals(listOf(5, 3), run.medicines.map { it.days })
+        assertEquals(setOf(Slot.MORNING), run.medicines[0].doses.keys)
+        // A plain follow-on sentence still completes the medicine before it.
+        assertEquals(5, parse("Dolo 650. One tablet morning and night after food for 5 days.").medicines.single().days)
+    }
+
+    @Test fun `strength said in the notes limits the suggestions`() {
+        val m = parse("Dolores 650, won't tablet morning and night after food.").medicines.single()
+        val s = Drugs.suggest(m.heard, m.strength)
+        assertTrue(s.any { it.name == "Dolo" })
+        assertTrue(s.all { it.strengths.isEmpty() || "650" in it.strengths })
+        assertEquals("650 mg", Drugs.strengthFor(Drugs.find("Dolo")!!, m.heard, m.strength))
+    }
+
+    @Test fun `English words in Tamil script are read`() {
+        val p = parse("டோலோ சிக்ஸ் ஹண்ட்ரட் அண்ட் ஃபிப்டி ஒன் டேப்லெட் மோர்னிங் நைட் ஆப்டர் பூட் பைவ் டேஸ்")
+        with(p.medicines.single()) {
+            assertEquals("Dolo", name); assertEquals("650 mg", strength); assertEquals(morningNight, doses); assertEquals(Food.AFTER, food); assertEquals(5, days)
+        }
+        assertTrue(Drugs.suggest("செட்டியின்", "10 mg").any { it.name == "Cetirizine" })
+    }
 }

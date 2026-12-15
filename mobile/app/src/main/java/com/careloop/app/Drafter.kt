@@ -5,6 +5,7 @@ import android.util.Log
 import com.careloop.core.DictationParser
 import com.careloop.core.Grounding
 import com.careloop.core.Lang
+import com.careloop.core.Spoken
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -27,7 +28,8 @@ object Drafter {
 
     data class Draft(val merged: Grounding.Merged, val usedModel: Boolean)
 
-    suspend fun draft(context: Context, words: String, lang: Lang): Draft {
+    suspend fun draft(context: Context, notes: String, lang: Lang): Draft {
+        val words = Spoken.clean(notes)
         val start = System.nanoTime()
         val rules = DictationParser.parse(words, lang)
         Perf.add(Perf.Stage.RULES, start)

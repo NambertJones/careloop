@@ -44,13 +44,14 @@ Notes:
         val rejected = mutableListOf<String>()
         val meds = rules.medicines.toMutableList()
         for (p in proposal.medicines.filter { it.name.isNotBlank() }) {
-            val at = meds.indexOfFirst { same(it.name, p.name) }
+            val at = meds.indexOfFirst { same(it.name, p.name) }.takeIf { it >= 0 }
+                ?: meds.indexOfFirst { it.name.isBlank() && it.heard.contains(p.name.trim(), ignoreCase = true) }
             if (at < 0 && !saidName(p.name, words)) { rejected += p.name; continue }
-            val old = if (at >= 0) meds[at] else Medicine("m${meds.size + 1}", p.name.trim(), form = Drugs.find(p.name)?.form ?: Form.TABLET)
+            val old = if (at >= 0) meds[at].let { if (it.name.isBlank()) it.copy(name = p.name.trim(), heard = "") else it } else Medicine("m${meds.size + 1}", p.name.trim(), form = Drugs.find(p.name)?.form ?: Form.TABLET)
             // With several medicines, a value must come from that medicine's own stretch of the notes.
             val near = stretch(old.name, words, meds.map { it.name } + proposal.medicines.map { it.name })
             val new = fill(old, p, near)
-            if (new != old || at < 0) filled += new.id
+            if (at < 0 || new != meds[at]) filled += new.id
             if (at >= 0) meds[at] = new else meds += new
         }
         val diagnosis = rules.diagnosis.ifBlank { proposal.diagnosis.trim().takeIf { it.length >= 3 && words.contains(it, ignoreCase = true) }.orEmpty() }

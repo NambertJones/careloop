@@ -1,6 +1,5 @@
 package com.careloop.app.ui
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,7 +31,7 @@ import com.careloop.core.Lang
         if (data.cases.isNotEmpty()) {
             item { Section("Approved prescriptions") }
             items(data.cases, key = { it.id }) { c ->
-                Row2(c.rx.patient.ifBlank { "Unnamed patient" }, count(c.rx.medicines.size) + ", " + DateUtils.getRelativeTimeSpanString(c.rx.approvedAt), Icons.Default.Description) { model.go(Screen.Share(c.id)) }
+                Row2(c.rx.patient.ifBlank { "Unnamed patient" }, count(c.rx.medicines.size) + ", " + ago(c.rx.approvedAt), Icons.Default.Description) { model.go(Screen.Share(c.id)) }
             }
         }
     }

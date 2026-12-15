@@ -95,6 +95,13 @@ object Phrases {
     fun saysAmount(text: String, amount: String) = amount.isNotBlank() &&
         (volume.find(text)?.let { it.groupValues[1] + " ml" == amount } == true || amountRx.findAll(text).any { toNumber(it.groupValues[1]) == amount })
 
+    private val phrases = slotRx.values + listOf(pattern, thrice, twice, four, needed, after, before, duration, amountRx, volume)
+
+    /** Where the last timing, food or duration phrase in [text] ends, or 0. */
+    fun lastEnd(text: String) = phrases.maxOf { rx -> rx.findAll(text).lastOrNull()?.let { it.range.last + 1 } ?: 0 }
+
+    fun strip(text: String) = phrases.fold(text) { t, rx -> rx.replace(t, " ") }
+
     fun asNeeded(text: String) = needed.containsMatchIn(text)
 
     fun saysAnything(text: String) =

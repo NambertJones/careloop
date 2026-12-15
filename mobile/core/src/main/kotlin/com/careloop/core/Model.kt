@@ -1,6 +1,7 @@
 package com.careloop.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 enum class Lang(val tag: String, val label: String) {
@@ -25,6 +26,8 @@ data class Medicine(
     val days: Int? = null,
     val asNeeded: Boolean = false,
     val note: String = "",
+    /** What speech-to-text wrote where a medicine name should be. Only for the doctor's review, so it is never saved or shared. */
+    @Transient val heard: String = "",
 )
 
 /** [code] points at a fixed translation. Without one, [text] is shown as the doctor's own words. */
@@ -59,7 +62,7 @@ fun Prescription.issues(): List<Issue> = buildList {
     if (medicines.isEmpty()) add(Issue(IssueKind.NO_MEDICINE, null, "Add at least one medicine"))
     medicines.forEach { m ->
         fun flag(k: IssueKind, msg: String) = add(Issue(k, m.id, msg))
-        if (m.name.isBlank()) flag(IssueKind.NO_NAME, "Name is missing")
+        if (m.name.isBlank()) flag(IssueKind.NO_NAME, if (m.heard.isBlank()) "Name is missing" else "Which medicine is this?")
         if (!m.asNeeded && m.doses.isEmpty()) flag(IssueKind.NO_TIMING, "When should it be taken?")
         if (m.doses.values.any { it.isBlank() }) flag(IssueKind.NO_AMOUNT, "How much per dose?")
         if (m.name.isNotBlank() && Drugs.find(m.name) == null) flag(IssueKind.UNKNOWN_DRUG, "Not in the drug list. Check the spelling")
