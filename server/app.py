@@ -31,7 +31,16 @@ ALLOWED = {
     "caregiver": set(),
 }
 
+import auth
+import demo
+import db as accounts_db
+import groups
+import prescriptions
+
 app = FastAPI(title="CareLoop", docs_url=None, redoc_url=None, openapi_url=None)
+accounts_db.init()
+for _module in (auth, demo, groups, prescriptions):
+    app.include_router(_module.router)
 
 
 @contextmanager
@@ -226,6 +235,14 @@ async def headers(request, call_next):
 @app.get("/l/{link_id}")
 def page(link_id: str):
     return FileResponse(HERE / "web" / "index.html")
+
+
+@app.get("/")
+@app.get("/app")
+@app.get("/join/{invite_id}")
+def portal(invite_id: str = ""):
+    """Accounts portal: login, care groups, prescriptions. Separate from the one-time-code pages above."""
+    return FileResponse(HERE / "web" / "portal" / "index.html")
 
 
 @app.get("/health")

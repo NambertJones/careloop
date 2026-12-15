@@ -25,16 +25,22 @@ sealed interface Screen {
     data class PlanScreen(val plan: String) : Screen
     data object Settings : Screen
     data object Speed : Screen
+    data object Welcome : Screen
+    data object Login : Screen
+    data object Groups : Screen
+    data class Group(val id: String) : Screen
 }
 
 enum class Mic { IDLE, RECORDING, TRANSCRIBING }
 
 class AppModel(app: Application) : AndroidViewModel(app) {
     val store = Store.get(app)
+    val acct = AccountModel(app, store)
     val speaker = Speaker(app)
     private val recorder = Recorder()
 
-    var stack by mutableStateOf(listOf<Screen>(Screen.Home)); private set
+    // A first visit (nobody signed in, nothing saved) starts on the welcome page; everyone else lands on Home.
+    var stack by mutableStateOf(listOf<Screen>(if (!acct.signedIn) Screen.Welcome else Screen.Home)); private set
     val screen get() = stack.last()
     var message by mutableStateOf<String?>(null)
 
@@ -125,6 +131,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** The only way a prescription leaves the draft stage. */
     fun approve() {
         val rx = draft?.takeIf { it.canApprove } ?: return
+        acct.targetGroup?.let { group ->
+            // Writing for a care group: the approved prescription goes to the group, sealed with the group's key.
+            val approved = rx.copy(doctor = store.data.value.doctor.ifBlank { acct.session.user.name }.trim(), approvedAt = System.currentTimeMillis())
+            work {
+                acct.publish(group, approved)
+                acct.targetGroup = null; draft = null
+                stack = listOf(Screen.Home, Screen.Groups, Screen.Group(group))
+                message = "Approved and shared with the group"
+            }
+            return
+        }
         val case = DoctorCase(UUID.randomUUID().toString(), rx.copy(doctor = store.data.value.doctor.trim(), approvedAt = System.currentTimeMillis()))
         store.update { it.copy(cases = listOf(case) + it.cases) }
         draft = null
@@ -199,6 +216,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** Runs an account or group action. Its errors show as a message. */
+    fun account(block: suspend AccountModel.() -> Unit) = work { acct.block() }
+
+    /** Signs in (login or demo), then lands on the groups list with Home underneath. */
+    fun signIn(block: suspend AccountModel.() -> Unit) = work { acct.block(); stack = listOf(Screen.Home) }
+
+    fun signOut() { acct.signOut(); stack = listOf(Screen.Welcome) }
+
+    fun openGroups() = go(if (acct.signedIn) Screen.Groups else Screen.Login)
+
+    fun writeFor(group: String) { acct.targetGroup = group; newConsultation(); patient = acct.view?.detail?.patientName.orEmpty() }
 
     private fun work(block: suspend () -> Unit) {
         if (busy) return

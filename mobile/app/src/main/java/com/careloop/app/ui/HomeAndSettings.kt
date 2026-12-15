@@ -17,49 +17,9 @@ import androidx.compose.ui.unit.dp
 import com.careloop.app.*
 import com.careloop.core.Lang
 
-@Composable fun HomeScreen(model: AppModel, data: AppData) = Column(Modifier.fillMaxSize()) {
-    TopBar("CareLoop", action = { IconButton({ model.go(Screen.Settings) }) { Icon(Icons.Default.Settings, "Settings") } })
-    LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { StartPanel("New consultation", "For doctors. Speak or type, review, approve, share", Icons.Default.Mic) { model.newConsultation() } }
-        item { StartPanel("Open a care plan", "For patients and family. Scan the doctor's QR code", Icons.Default.QrCodeScanner) { model.go(Screen.OpenLink) } }
-        if (data.plans.isNotEmpty()) {
-            item { Section("Care plans on this phone") }
-            items(data.plans, key = { it.id }) { p ->
-                Row2(p.rx.patient.ifBlank { "Care plan" }, (if (p.caregiver) "Caregiver view, " else "") + count(p.rx.medicines.size), if (p.caregiver) Icons.Default.FamilyRestroom else Icons.Default.Medication) { model.go(Screen.PlanScreen(p.id)) }
-            }
-        }
-        if (data.cases.isNotEmpty()) {
-            item { Section("Approved prescriptions") }
-            items(data.cases, key = { it.id }) { c ->
-                Row2(c.rx.patient.ifBlank { "Unnamed patient" }, count(c.rx.medicines.size) + ", " + ago(c.rx.approvedAt), Icons.Default.Description) { model.go(Screen.Share(c.id)) }
-            }
-        }
-    }
-}
-
-private fun count(n: Int) = "$n medicine${if (n == 1) "" else "s"}"
+internal fun count(n: Int) = "$n medicine${if (n == 1) "" else "s"}"
 
 @Composable fun Section(text: String) = Text(text, Modifier.padding(top = 12.dp), style = type.titleMedium, color = muted)
-
-@Composable private fun StartPanel(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) = Panel(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = androidx.compose.foundation.shape.CircleShape) { Icon(icon, null, Modifier.padding(15.dp).size(26.dp), tint = Yellow) }
-        Column(Modifier.padding(start = 16.dp)) {
-            Text(title, style = type.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = type.bodyMedium, color = muted)
-        }
-    }
-}
-
-@Composable private fun Row2(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) = Panel(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = muted)
-        Column(Modifier.padding(start = 16.dp)) {
-            Text(title, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = type.bodyMedium, color = muted)
-        }
-    }
-}
 
 @Composable fun SettingsScreen(model: AppModel, data: AppData) {
     val context = LocalContext.current

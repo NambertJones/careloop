@@ -69,6 +69,15 @@ Audio stays in memory and is dropped once it becomes text. The phone encrypts a 
 - Connect it to clinic software, and add SMS or WhatsApp for sending codes.
 - Legal and clinical review (see [business case](docs/BUSINESS.md)), then a trial with consenting clinics.
 
+## Accounts and care groups (web portal)
+
+Open `/app` on the server. Roles: doctor, patient, pharmacy, nurse, caregiver. Only a verified doctor creates a care group and invites each person into a role slot; every invite works once, expires, and only fits the role it was made for. The doctor dictates or types, ticks patient consent, reviews a printable A4 prescription and approves; each role then sees and records only its own part. The group key lives in the invite link's `#fragment`, so the server stores ciphertext only.
+
+Illustrations: generated with Google Flow (AI images) and cropped; used on the welcome and sign-up screens.
+The iQOO wordmark (copied from iqoo.com) is a trademark of its owner. It appears only as "iQOO Builders Cup" to credit the hackathon, not as CareLoop's own logo.
+
+Prototype limits: no SMS (login code is `123456`), doctors are auto-verified unless `CARELOOP_DEMO=0`, and the Android app does not have these screens yet. Code: `server/auth.py`, `groups.py`, `prescriptions.py`, `web/portal/`. Tests: `python -m pytest`.
+
 ## Run it
 
 Needs JDK 21, the Android SDK, Python 3 and Git Bash. Downloads stay inside this folder and out of Git.
