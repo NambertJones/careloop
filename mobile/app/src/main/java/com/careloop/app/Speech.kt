@@ -8,6 +8,7 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.careloop.core.Lang
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -18,10 +19,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -157,6 +162,41 @@ class Speaker(context: Context) {
     private fun offlineVoice(lang: Lang): Voice? {
         if (tts.voice?.isNetworkConnectionRequired != true) return null
         return tts.voices?.firstOrNull { it.locale.language == lang.tag.take(2) && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+    }
+
+    /** A made-up sentence as 16 kHz samples in the phone's own voice, for the speed test. Null if there is no such voice. */
+    suspend fun sample(context: Context, text: String, lang: Lang): FloatArray? = withContext(Dispatchers.IO) {
+        val wav = File(context.cacheDir, "sample.wav")
+        val done = CountDownLatch(1)
+        val ok = AtomicBoolean()
+        try {
+            worker.submit {
+                started.await(10, TimeUnit.SECONDS)
+                if (!ready || tts.setLanguage(Locale.forLanguageTag(lang.tag)) < TextToSpeech.LANG_AVAILABLE) { done.countDown(); return@submit }
+                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { if (id == "sample") { ok.set(true); done.countDown() } }
+                    @Deprecated("Deprecated in Java") override fun onError(id: String?) { if (id == "sample") done.countDown() }
+                })
+                if (tts.synthesizeToFile(text, null, wav, "sample") != TextToSpeech.SUCCESS) done.countDown()
+            }
+            if (!done.await(40, TimeUnit.SECONDS) || !ok.get()) null else wave(wav.readBytes())
+        } finally { wav.delete() }
+    }
+
+    /** Reads a 16-bit mono WAV and brings it to 16 kHz. */
+    private fun wave(bytes: ByteArray): FloatArray? {
+        if (bytes.size < 46) return null
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val step = b.getInt(24) / RATE.toDouble()
+        val count = (bytes.size - 44) / 2
+        // Averaging over each step keeps higher pitches from folding into the speech.
+        return FloatArray((count / step).toInt()) { i ->
+            val from = (i * step).toInt(); val to = maxOf(from + 1, ((i + 1) * step).toInt()).coerceAtMost(count)
+            var sum = 0f
+            for (k in from until to) sum += b.getShort(44 + 2 * k) / 32768f
+            sum / (to - from)
+        }
     }
 
     fun stop() { turn.incrementAndGet(); worker.execute { tts.stop() } }

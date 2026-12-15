@@ -45,8 +45,8 @@ Audio stays in memory and is dropped once it becomes text. The phone encrypts a 
 | Nurse page | Works in a browser |
 | Care plan, reminders, strip check, teach-back (typed), caregiver alert | Works on the emulator, in Tamil |
 | English speech | Runs inside the app. With computer-made voices, timings came through well but medicine names were often misheard, which is why the doctor is asked |
-| Tamil and Hindi speech | In the app, not yet tested with real speakers |
-| Gemma drafting | In the app, not yet run. Without it the rules make the draft |
+| Tamil and Hindi speech | Run inside the app on the emulator, with the phone's own Tamil and Hindi voices as the speaker. Medicine, dose and food words came through, but the text stopped partway in both languages (cause not yet found). Not tested with real speakers or the microphone |
+| Gemma drafting | In the app, not yet run: the 2.5 GB download was too slow on this connection. Without it the rules make the draft |
 | Real phone, microphone, battery and speed figures | Not yet tested |
 | Tamil and Hindi wording | Needs review by fluent speakers |
 | Public link server | Not yet hosted |

@@ -13,12 +13,8 @@ import com.careloop.core.Medicine
 import com.careloop.core.Prescription
 import com.careloop.core.canApprove
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.UUID
 
 sealed interface Screen {
@@ -71,16 +67,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { Drafter.warm(getApplication()) }
     }
 
-    /** Times the draft, and speech too for each language that has a 16 kHz mono sample.wav next to its model. */
+    /** What each speech model wrote down in the last speed test, next to what was said. */
+    var heard by mutableStateOf(emptyMap<Lang, Pair<String, String>>()); private set
+
+    /** Times the draft, then has the phone's own voice read a made-up line to each speech model on the phone. */
     fun testSpeed() = work {
-        repeat(5) { Drafter.draft(getApplication(), SAMPLE, Lang.TA) }
-        for (lang in Lang.entries) {
-            val sample = Transcriber.pack(lang).file(getApplication(), "sample.wav")
-            if (!sample.exists() || !Transcriber.ready(getApplication(), lang)) continue
-            val audio = withContext(Dispatchers.IO) { pcm(sample.readBytes()) }
+        speaker.stop()
+        repeat(3) { Drafter.draft(getApplication(), SAMPLE, Lang.TA) }
+        for ((lang, said) in SPOKEN) {
+            if (!Transcriber.ready(getApplication(), lang)) continue
+            val audio = speaker.sample(getApplication(), said, lang) ?: continue
             var text = ""
             repeat(3) { text = Transcriber.transcribe(getApplication(), audio, lang) }
-            message = "${lang.label}: $text"
+            heard = heard + (lang to (said to text))
         }
     }
 
@@ -210,11 +209,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        /** Samples of a plain 16-bit WAV, which follow a 44-byte header. */
-        fun pcm(wav: ByteArray): FloatArray {
-            val b = ByteBuffer.wrap(wav, 44, wav.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-            return FloatArray(b.remaining()) { b.get(it) / 32768f }
-        }
+        val SPOKEN = mapOf(
+            Lang.TA to "டோலோ 650 ஒரு மாத்திரை காலை இரவு சாப்பிட்ட பிறகு ஐந்து நாட்கள். நிறைய தண்ணீர் குடிக்கவும்.",
+            Lang.HI to "डोलो 650 एक गोली सुबह और रात खाना खाने के बाद पांच दिन। खूब पानी पिएं।",
+            Lang.EN to "Dolo 650, one tablet morning and night after food for five days. Drink plenty of water.",
+        )
 
         const val SAMPLE = "Viral fever. Dolo 650 one tablet morning and night after food for 5 days. " +
             "Cetirizine 10 mg at bedtime for 3 days. Drink plenty of water. If breathing is difficult go to hospital. Review after 5 days."

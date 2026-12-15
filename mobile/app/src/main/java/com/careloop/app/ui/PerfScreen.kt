@@ -43,7 +43,14 @@ import kotlinx.coroutines.withContext
                     runs.firstOrNull()?.detail?.takeIf { it.isNotEmpty() }?.let { Text("Last run: $it", style = type.bodyMedium, color = muted) }
                 }
             }
-            item { Text("Speech and strip reading are also timed as you use them. The test drafts a made-up prescription five times.", style = type.bodyMedium, color = muted) }
+            items(model.heard.entries.toList()) { (lang, words) ->
+                Panel {
+                    Text("${lang.label} speech test", style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Said: ${words.first}", style = type.bodyMedium, color = muted)
+                    Text("Heard: ${words.second}")
+                }
+            }
+            item { Text("The test drafts a made-up prescription three times. Then this phone's own voice reads a line to each speech model. Speech and strip reading are also timed as you use them.", style = type.bodyMedium, color = muted) }
         }
         MainButton("Run the speed test", model::testSpeed, Modifier.fillMaxWidth().padding(16.dp), busy = model.busy)
     }
