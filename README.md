@@ -141,6 +141,8 @@ cd mobile && ./gradlew :core:test :app:assembleDebug -PcareloopServer=https://yo
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+> **Before the server goes online:** the demo login accepts the code `123456` for every phone number, and anyone can sign up as a verified doctor. Start the server with `CARELOOP_DEMO=0` and a different `CARELOOP_DEMO_OTP`, and never put real patient data on a server running with the defaults.
+
 Models can be downloaded inside the app, or copied with
 `adb push .downloads/models/en /sdcard/Android/data/com.careloop.app/files/models/` after opening the app once.
 
