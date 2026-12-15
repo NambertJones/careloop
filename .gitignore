@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.keystore
+*.jks
+.env
+__pycache__/
+.venv/
+*.db
+# On-device models are downloaded, never committed
+*.gguf
+*.litertlm
+*.onnx
