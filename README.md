@@ -51,6 +51,24 @@ Audio stays in memory and is dropped once it becomes text. The phone encrypts a 
 | Tamil and Hindi wording | Needs review by fluent speakers |
 | Public link server | Not yet hosted |
 
+## Next steps
+
+**Before the prototype round (Dec 16 to 20)**
+- Test on a real Android phone, ideally an iQOO: microphone recording, speech speed, battery and heat. The Speed screen gives the figures.
+- Download Gemma inside the app and test AI drafting. Compare the draft with and without it, and add the figures to the README. Try the speed options in LiteRT-LM (GPU, NPU, speculative decoding).
+- Find why the Tamil and Hindi text stops partway. It happens when the phone's own voice speaks to the models. Check whether the audio, the model or the decoding settings cut it, then test again with real speakers.
+- Host the link server online over https so pharmacy, nurse and caregiver links open from other devices. Links now point at this computer.
+- Try the nurse page in a browser on a phone, and scan the doctor's QR code with another phone. Neither has been tested on a device.
+- Test the missed-dose alert with the caregiver's phone closed. Android may delay background checks.
+- Ask a fluent Tamil and Hindi speaker to check the patient wording.
+
+**After that**
+- Record a Tamil and Hindi dictation sample set to measure how often medicine names are misheard, and tune the medicine list and the "did you say?" choices.
+- Offer a larger English speech model if medicine names are still often wrong.
+- Pharmacy substitutes: show the suggested substitute to the doctor and patient.
+- Connect it to clinic software, and add SMS or WhatsApp for sending codes.
+- Legal and clinical review (see [business case](docs/BUSINESS.md)), then a trial with consenting clinics.
+
 ## Run it
 
 Needs JDK 21, the Android SDK, Python 3 and Git Bash. Downloads stay inside this folder and out of Git.
